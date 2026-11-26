@@ -1,0 +1,10 @@
+{
+  "name": "A broken sample",
+  "about": "The third item is missing the comma after it.",
+  "items": [
+    { "id": 1, "ok": true },
+    { "id": 2, "ok": true },
+    { "id": 3, "ok": false }
+    { "id": 4, "ok": true }
+  ]
+}

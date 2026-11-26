@@ -1,0 +1,57 @@
+{
+  "@context": "https://schema.org/",
+  "@graph": [
+    {
+      "@id": "#team",
+      "@type": "Organization",
+      "name": "Pane Makers",
+      "url": "https://example.org/pane-makers",
+      "foundingDate": "2025-03-01",
+      "logo": "images/notes.svg",
+      "member": [{ "@id": "#alex" }, { "@id": "#sam" }, { "@id": "#mira" }]
+    },
+    {
+      "@id": "#alex",
+      "@type": "Person",
+      "name": "Alex Rivera",
+      "jobTitle": "Pane designer",
+      "email": "alex@example.org",
+      "image": "images/person.svg",
+      "birthDate": "1990-04-12",
+      "memberOf": { "@id": "#team" },
+      "knows": [{ "@id": "#sam" }, { "@id": "#mira" }]
+    },
+    {
+      "@id": "#sam",
+      "@type": "Person",
+      "name": "Sam Okafor",
+      "jobTitle": "Data browser developer",
+      "email": "sam@example.org",
+      "image": "images/person.svg",
+      "birthDate": "1987-11-02",
+      "memberOf": { "@id": "#team" },
+      "knows": [{ "@id": "#alex" }]
+    },
+    {
+      "@id": "#mira",
+      "@type": ["Person", "Patient"],
+      "name": "Mira Novak",
+      "jobTitle": "Accessibility tester",
+      "email": "mira@example.org",
+      "image": "images/person.svg",
+      "birthDate": "1995-07-30",
+      "memberOf": { "@id": "#team" },
+      "knows": [{ "@id": "#alex" }, { "@id": "https://example.org/people/kai#me" }]
+    },
+    {
+      "@id": "#viewer",
+      "@type": ["SoftwareSourceCode", "CreativeWork"],
+      "name": "JSON viewer pane",
+      "codeRepository": "https://github.com/solid-panes/json",
+      "programmingLanguage": "JavaScript",
+      "dateCreated": "2026-11-26T09:00:00Z",
+      "author": { "@id": "#alex" },
+      "contributor": [{ "@id": "#sam" }, { "@id": "#mira" }]
+    }
+  ]
+}
