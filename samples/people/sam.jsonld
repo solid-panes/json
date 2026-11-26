@@ -1,0 +1,17 @@
+{
+  "@context": "https://schema.org/",
+  "@id": "",
+  "@type": "ProfilePage",
+  "name": "Sam Okafor's profile",
+  "dateModified": "2026-11-26",
+  "mainEntity": {
+    "@id": "#me",
+    "@type": "Person",
+    "name": "Sam Okafor",
+    "jobTitle": "Data browser developer",
+    "email": "sam@example.org",
+    "image": "../images/person.svg",
+    "memberOf": { "@id": "../team.jsonld#team" },
+    "knows": { "@id": "alex.jsonld#me" }
+  }
+}

@@ -19,7 +19,8 @@
       "image": "images/person.svg",
       "birthDate": "1990-04-12",
       "memberOf": { "@id": "#team" },
-      "knows": [{ "@id": "#sam" }, { "@id": "#mira" }]
+      "knows": [{ "@id": "#sam" }, { "@id": "#mira" }],
+      "sameAs": { "@id": "people/alex.jsonld#me" }
     },
     {
       "@id": "#sam",
@@ -30,7 +31,8 @@
       "image": "images/person.svg",
       "birthDate": "1987-11-02",
       "memberOf": { "@id": "#team" },
-      "knows": [{ "@id": "#alex" }]
+      "knows": [{ "@id": "#alex" }],
+      "subjectOf": { "@id": "people/sam.jsonld" }
     },
     {
       "@id": "#mira",

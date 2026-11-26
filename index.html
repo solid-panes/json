@@ -36,13 +36,13 @@
 <body>
 <main>
   <h1>json</h1>
-  <p>A pane for the SolidOS data browser that shows JSON and JSON-LD files as a lazy tree, a sortable table or numbered raw text. Search highlights and filters, a <code>$</code> starts a JSONPath query, a schema panel lists the type of every path, and dates, colours, links and pictures get previews. It is one module, loaded by link.</p>
+  <p>A pane for the SolidOS data browser that shows JSON and JSON-LD files as a lazy tree, a sortable table or numbered raw text. Search highlights and filters, a <code>$</code> starts a JSONPath query, a schema panel lists the type of every path, and dates, colours, links and pictures get previews. In JSON-LD an <code>@id</code> is followed in place: a reference jumps to the node in the same file, with back and forward and a count of what points to it; a reference to another file opens it, or <b>peek</b> shows that node right under the link. It is one module, loaded by link.</p>
   <h2>Try it</h2>
   <ul>
     <li><b>Pane catalogue (JSON: tree, table, previews)</b>
       <a class="go" href="https://jss.live/pane-runner/?pane=https%3A%2F%2Fsolid-panes.github.io%2Fjson%2Fjson-pane.js&amp;uri=https%3A%2F%2Fsolid-panes.github.io%2Fjson%2Fsamples%2Fpanes.json">Pane runner</a>
       <a class="go alt" href="https://solidos.org/docs/browser/?pane=https%3A%2F%2Fsolid-panes.github.io%2Fjson%2Fjson-pane.js&amp;uri=https%3A%2F%2Fsolid-panes.github.io%2Fjson%2Fsamples%2Fpanes.json">SolidOS</a></li>
-    <li><b>Team (JSON-LD with @graph)</b>
+    <li><b>Team (JSON-LD: follow @id, peek)</b>
       <a class="go" href="https://jss.live/pane-runner/?pane=https%3A%2F%2Fsolid-panes.github.io%2Fjson%2Fjson-pane.js&amp;uri=https%3A%2F%2Fsolid-panes.github.io%2Fjson%2Fsamples%2Fteam.jsonld">Pane runner</a>
       <a class="go alt" href="https://solidos.org/docs/browser/?pane=https%3A%2F%2Fsolid-panes.github.io%2Fjson%2Fjson-pane.js&amp;uri=https%3A%2F%2Fsolid-panes.github.io%2Fjson%2Fsamples%2Fteam.jsonld">SolidOS</a></li>
     <li><b>Broken file (error card)</b>
@@ -53,7 +53,7 @@
       <a class="go alt" href="https://solidos.org/docs/browser/?pane=https%3A%2F%2Fsolid-panes.github.io%2Fjson%2Fjson-pane.js&amp;uri=https%3A%2F%2Fsolid-panes.github.io%2Fjson%2Fsamples%2Fbignum.json">SolidOS</a></li>
   </ul>
   <p>The page asks before it runs a pane from a site it has not seen. Allow it, and the file opens.</p>
-  <p>Keys: arrows move through the tree, Enter opens and closes, <code>/</code> searches, Esc clears.</p>
+  <p>Keys: arrows move through the tree, Enter opens and closes, <code>/</code> searches, Esc clears, Alt+← and Alt+→ go back and forward along the jumps.</p>
   <p>The pane: <code>https://solid-panes.github.io/json/json-pane.js</code></p>
   <p>Source and details: <a href="https://github.com/solid-panes/json">github.com/solid-panes/json</a> · AGPL-3.0</p>
 </main>

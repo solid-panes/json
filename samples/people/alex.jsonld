@@ -1,0 +1,12 @@
+{
+  "@context": "https://schema.org/",
+  "@id": "#me",
+  "@type": "Person",
+  "name": "Alex Rivera",
+  "jobTitle": "Pane designer",
+  "email": "alex@example.org",
+  "image": "../images/person.svg",
+  "knowsAbout": ["Solid", "JSON-LD", "Interface design"],
+  "memberOf": { "@id": "../team.jsonld#team" },
+  "knows": { "@id": "sam.jsonld#me" }
+}
