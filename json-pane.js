@@ -16,8 +16,19 @@
 // A Schema panel lists the inferred type of every path. JSON-LD gets a light touch: @type values
 // are badges and @id values are links. A file that does not parse gets an error card with the
 // line, column and the text around it.
+// Numbers too long for a JavaScript number (integers beyond 2^53, long decimals) keep their exact
+// source text everywhere and carry a small "big" badge.
 // It imports nothing, builds the DOM with createElement/textContent (never innerHTML), and
 // writes nothing to the server.
+//
+// Hooks for hosts other than SolidOS (a browser extension, a plain page), all optional:
+//   context.source = { text, contentType, url }  (or context.jsonText) — text the host already has,
+//                     so the pane does not fetch again;
+//   context.css     — a CSS string to use instead of the built-in one, or false for none (the host
+//                     styled it, for example from an extension's manifest);
+//   context.shadow  — true to draw inside an open shadow root; styles then go in as a constructed
+//                     stylesheet, which a strict page Content-Security-Policy does not block;
+//   pane.css        — the built-in CSS, for hosts that want to ship it as a file.
 //
 // https://solid-panes.github.io/json/ · licence: AGPL-3.0-or-later (see LICENSE).
 
@@ -55,11 +66,12 @@ const CSS = `
 
 .jv-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 18px 20px 14px }
 .jv-name { margin: 0; flex: 1 1 260px; min-width: 0; display: flex; align-items: center; gap: 10px; font-size: 19px; line-height: 1.3; font-weight: 700; color: #141a29; overflow-wrap: anywhere }
-.jv-name img { width: 26px; height: 26px; flex: 0 0 auto }
+.jv-name img, .jv-name .jv-logo { width: 26px; height: 26px; flex: 0 0 auto }
 .jv-meta { display: flex; flex-wrap: wrap; gap: 6px }
 .jv-pill { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 999px; background: #f0f2f6; color: #4a5366; font-size: 12.5px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums }
 .jv-pill.jv-fmt { background: var(--jv-accent-soft); color: var(--jv-accent-ink) }
 .jv-pill.jv-fmt-ld { background: #f1eafd; color: #6633b0 }
+.jv-pill.jv-pill-big { background: #fdf0e6; color: #9a4609 }
 
 .jv-bar { position: sticky; top: 0; z-index: 4; display: flex; flex-direction: column; gap: 8px; padding: 10px 20px; background: #fff;
   border-top: 1px solid var(--jv-line); border-bottom: 1px solid var(--jv-line); backdrop-filter: saturate(1.4) blur(8px); -webkit-backdrop-filter: saturate(1.4) blur(8px) }
@@ -149,6 +161,7 @@ const CSS = `
 .jv-chip .jv-i { width: 12px; height: 12px }
 .jv-chip.jv-date { background: #ebf3ff; color: #2a5bb0 }
 .jv-chip.jv-hint { background: transparent; color: #8f97a7; box-shadow: inset 0 0 0 1px #e1e4ea }
+.jv-chip.jv-big { background: #fdf0e6; color: #9a4609; text-transform: uppercase; letter-spacing: .04em; font-size: 10.5px; cursor: help }
 .jv-swatch { display: inline-block; width: 14px; height: 14px; margin: 0 6px 0 2px; border-radius: 4px; vertical-align: -2px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .18) }
 .jv-badge { display: inline-block; margin: 0 4px 0 2px; padding: 0 9px; border-radius: 7px; background: #f1eafd; color: #6633b0; font: 650 12px/21px ${SANS}; vertical-align: 1px; white-space: nowrap }
 .jv-row .jv-badge + .jv-count-chip { margin-left: 4px }
@@ -319,9 +332,31 @@ function button (doc, cls, iconName, text, title, onClick) {
   return b
 }
 
-const typeOf = v => v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v
-const isBranch = v => v !== null && typeof v === 'object'
-const isPlainObject = v => v !== null && typeof v === 'object' && !Array.isArray(v)
+// The pane's own icon, drawn as inline SVG (a data: image can be blocked by a page's CSP)
+function logoSvg (doc, size) {
+  const s = doc.createElementNS(SVGNS, 'svg')
+  for (const [k, v] of [['viewBox', '0 0 24 24'], ['width', String(size)], ['height', String(size)], ['fill', 'none'], ['stroke', '#2f6fde'],
+    ['stroke-width', '1.8'], ['stroke-linecap', 'round'], ['stroke-linejoin', 'round'], ['aria-hidden', 'true'], ['class', 'jv-logo']]) s.setAttribute(k, v)
+  const p = doc.createElementNS(SVGNS, 'path')
+  p.setAttribute('d', 'M8 4H7a2 2 0 0 0-2 2v4a2 2 0 0 1-2 2 2 2 0 0 1 2 2v4a2 2 0 0 0 2 2h1M16 4h1a2 2 0 0 1 2 2v4a2 2 0 0 0 2 2 2 2 0 0 0-2 2v4a2 2 0 0 1-2 2h-1')
+  const c = doc.createElementNS(SVGNS, 'circle')
+  for (const [k, v] of [['cx', '12'], ['cy', '12'], ['r', '1.2'], ['fill', '#2f6fde']]) c.setAttribute(k, v)
+  s.append(p, c)
+  return s
+}
+
+// A number whose source text a JavaScript number cannot hold exactly. It behaves as a number
+// (typeOf says 'number', arithmetic uses the nearest double) and prints as its source.
+class BigNum {
+  constructor (src, num) { this.src = src; this.num = num }
+  toString () { return this.src }
+  valueOf () { return this.num }
+  toJSON () { return HAS_RAW_JSON ? JSON.rawJSON(this.src) : BIG_MARK + this.src }
+}
+const isBig = v => v instanceof BigNum
+const typeOf = v => v === null ? 'null' : Array.isArray(v) ? 'array' : v instanceof BigNum ? 'number' : typeof v
+const isBranch = v => v !== null && typeof v === 'object' && !(v instanceof BigNum)
+const isPlainObject = v => v !== null && typeof v === 'object' && !Array.isArray(v) && !(v instanceof BigNum)
 const fmt = n => n.toLocaleString('en')
 const plural = (n, one, many) => fmt(n) + ' ' + (n === 1 ? one : many)
 function countLabel (v, n) {
@@ -461,12 +496,74 @@ function lineCol (text, pos) {
   return { line, col: pos - last }
 }
 
+// Exact big numbers. A number literal is "big" when the nearest double does not print back as the
+// same decimal (integers beyond 2^53, more than ~15 significant digits, or out of range like 1e400).
+// Only files with a run of 16+ digits/dots or a 3-digit exponent can hold one, so the common case
+// costs one regex test. Where JSON.parse gives the reviver the literal's source text (Chrome 114+,
+// Firefox 135+) that is used; otherwise big literals are rewritten as marked strings and parsed again.
+const HAS_SOURCE = (() => { try { return JSON.parse('[1]', (k, v, c) => k === '0' ? !!c && c.source === '1' : v)[0] === true } catch (e) { return false } })()
+const HAS_RAW_JSON = (() => { try { return typeof JSON.rawJSON === 'function' && JSON.stringify([JSON.rawJSON('1')]) === '[1]' } catch (e) { return false } })()
+const BIG_MARK = '\u0000big:'
+const RE_MAYBE_BIG = /\d[\d.]{15}|[eE][+-]?\d{3}/
+function canonNumber (s) { // digits and exponent: "-1.50e3" and "-1500" give the same
+  let neg = false
+  if (s[0] === '-') { neg = true; s = s.slice(1) }
+  let e = 0
+  const ei = s.search(/[eE]/)
+  if (ei >= 0) { e = +s.slice(ei + 1); s = s.slice(0, ei) }
+  const dot = s.indexOf('.')
+  if (dot >= 0) { e -= s.length - dot - 1; s = s.slice(0, dot) + s.slice(dot + 1) }
+  s = s.replace(/^0+/, '')
+  if (!s) return '0'
+  const z = /0+$/.exec(s)
+  if (z) { e += z[0].length; s = s.slice(0, -z[0].length) }
+  return (neg ? '-' : '') + s + 'e' + e
+}
+function isLossy (src, n) {
+  if (src.length < 16 && !/[eE]/.test(src)) return false // 15 significant digits always survive
+  if (!isFinite(n)) return true
+  return canonNumber(src) !== canonNumber(String(n))
+}
+function parseExact (text) {
+  if (!RE_MAYBE_BIG.test(text)) return { data: JSON.parse(text), bigs: 0 }
+  let bigs = 0
+  if (HAS_SOURCE) {
+    const data = JSON.parse(text, (k, v, c) => {
+      if (typeof v === 'number' && c && typeof c.source === 'string' && isLossy(c.source, v)) { bigs++; return new BigNum(c.source, v) }
+      return v
+    })
+    return { data, bigs }
+  }
+  const data = JSON.parse(text) // throws on bad JSON before the rewrite below can be confused by it
+  const TOK = /"(?:[^"\\]|\\.)*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g
+  let out = ''
+  let last = 0
+  let m
+  while ((m = TOK.exec(text))) {
+    const s = m[0]
+    if (s.charCodeAt(0) === 34 || !isLossy(s, Number(s))) continue
+    out += text.slice(last, m.index) + '"\\u0000big:' + s + '"'
+    last = m.index + s.length
+    bigs++
+  }
+  if (!bigs) return { data, bigs }
+  out += text.slice(last)
+  const exact = JSON.parse(out, (k, v) => typeof v === 'string' && v.charCodeAt(0) === 0 && v.startsWith(BIG_MARK) ? new BigNum(v.slice(BIG_MARK.length), Number(v.slice(BIG_MARK.length))) : v)
+  return { data: exact, bigs }
+}
+// JSON text of a value, big numbers exact
+function stringify (v, indent) {
+  if (isBig(v)) return v.src
+  const s = JSON.stringify(v, null, indent)
+  return HAS_RAW_JSON || s.indexOf('\\u0000big:') < 0 ? s : s.replace(/"\\u0000big:([^"]*)"/g, '$1')
+}
+
 function parseJSON (text) {
   const t0 = performance.now()
   if (!text.trim()) return { error: { message: 'The file is empty.', pos: null }, ms: 0 }
   try {
-    const data = JSON.parse(text)
-    return { data, ms: performance.now() - t0 }
+    const { data, bigs } = parseExact(text)
+    return { data, bigs, ms: performance.now() - t0 }
   } catch (e) {
     const ms = performance.now() - t0
     let loc = locateError(text)
@@ -548,9 +645,9 @@ function searchData (root, term, cap) {
   const visit = (v, key) => {
     let where = 0
     if (typeof key === 'string' && has(key)) where |= 1
-    if (v === null) { if ('null'.includes(t)) where |= 2 } else if (typeof v === 'string') { if (has(v)) where |= 2 } else if (typeof v !== 'object') { if (String(v).toLowerCase().includes(t)) where |= 2 }
+    if (v === null) { if ('null'.includes(t)) where |= 2 } else if (typeof v === 'string') { if (has(v)) where |= 2 } else if (!isBranch(v)) { if (String(v).toLowerCase().includes(t)) where |= 2 }
     if (where && segs.length) { total++; if (hits.length < cap) hits.push({ segs: segs.slice(), where }) }
-    if (v !== null && typeof v === 'object') {
+    if (isBranch(v)) {
       if (Array.isArray(v)) {
         for (let i = 0; i < v.length; i++) { segs.push(i); visit(v[i], i); segs.pop() }
       } else {
@@ -769,15 +866,23 @@ const pane = {
     const store = context.session && context.session.store
     const fetchFn = (store && store.fetcher && store.fetcher._fetch) || ((u, o) => fetch(u, o))
     const t0 = performance.now()
+    const given = context.source && typeof context.source.text === 'string' ? context.source
+      : typeof context.jsonText === 'string' ? { text: context.jsonText } : null
     const root = el(doc, 'div', 'jv json-pane')
-    root.appendChild(el(doc, 'style', null, CSS))
-    const uri = subject.uri
+    const cssText = context.css === false ? null : typeof context.css === 'string' ? context.css : CSS
+    let outer = root
+    if (context.shadow && root.attachShadow) {
+      outer = el(doc, 'div', 'jv-host')
+      const shadow = outer.attachShadow({ mode: 'open' })
+      if (cssText && !adoptCss(doc, shadow, cssText)) root.appendChild(el(doc, 'style', null, cssText))
+      shadow.appendChild(root)
+    } else if (cssText) root.appendChild(el(doc, 'style', null, cssText))
+    const uri = (given && given.url) || subject.uri
     const name = (() => { try { return decodeURIComponent(uri.split(/[?#]/)[0].replace(/\/$/, '').split('/').pop()) || uri } catch (e) { return uri } })()
 
     const head = el(doc, 'header', 'jv-head')
     const h = el(doc, 'h2', 'jv-name')
-    const logo = el(doc, 'img'); logo.src = ICON; logo.alt = ''
-    h.append(logo, el(doc, 'span', null, name))
+    h.append(logoSvg(doc, 26), el(doc, 'span', null, name))
     h.title = uri
     const meta = el(doc, 'div', 'jv-meta')
     head.append(h, meta)
@@ -803,19 +908,27 @@ const pane = {
     }
 
     ;(async () => {
-      let res, buf
-      try {
-        res = await fetchFn(uri, { headers: { accept: ACCEPT } })
-      } catch (e) {
-        return errorCard('Could not load the file', [String((e && e.message) || e), 'The server did not answer, or it does not let this page read the file (CORS).'])
+      let ctype, text, bytes
+      if (given) { // the host already has the text: no second request
+        text = given.text.replace(/^﻿/, '')
+        ctype = String(given.contentType || '').split(';')[0].trim().toLowerCase()
+        bytes = typeof given.bytes === 'number' ? given.bytes : utf8Length(text)
+      } else {
+        let res, buf
+        try {
+          res = await fetchFn(uri, { headers: { accept: ACCEPT } })
+        } catch (e) {
+          return errorCard('Could not load the file', [String((e && e.message) || e), 'The server did not answer, or it does not let this page read the file (CORS).'])
+        }
+        if (!res.ok) {
+          return errorCard('Could not load the file', ['The server answered ' + res.status + (res.statusText ? ' ' + res.statusText : '') + '.', uri])
+        }
+        try { buf = await res.arrayBuffer() } catch (e) { return errorCard('Could not read the file', [String((e && e.message) || e)]) }
+        ctype = (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase()
+        text = new TextDecoder('utf-8').decode(buf).replace(/^﻿/, '')
+        bytes = buf.byteLength
       }
-      if (!res.ok) {
-        return errorCard('Could not load the file', ['The server answered ' + res.status + (res.statusText ? ' ' + res.statusText : '') + '.', uri])
-      }
-      try { buf = await res.arrayBuffer() } catch (e) { return errorCard('Could not read the file', [String((e && e.message) || e)]) }
-      const ctype = (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase()
-      const text = new TextDecoder('utf-8').decode(buf).replace(/^﻿/, '')
-      pill(humanBytes(buf.byteLength), null, fmt(buf.byteLength) + ' bytes')
+      pill(humanBytes(bytes), null, fmt(bytes) + ' bytes')
       const parsed = parseJSON(text)
       if (parsed.error) {
         meta.insertBefore(el(doc, 'span', 'jv-pill jv-fmt', 'JSON'), meta.firstChild)
@@ -826,9 +939,11 @@ const pane = {
       meta.insertBefore(el(doc, 'span', 'jv-pill jv-fmt' + (ld ? ' jv-fmt-ld' : ''), ld ? 'JSON-LD' : 'JSON'), meta.firstChild)
       if (isBranch(data)) pill((Array.isArray(data) ? 'Array · ' : 'Object · ') + countLabel(data, Array.isArray(data) ? data.length : Object.keys(data).length))
       pill('parsed in ' + humanMs(parsed.ms), null, 'Parsed once, in the browser')
+      if (parsed.bigs) pill(plural(parsed.bigs, 'big number', 'big numbers'), 'jv-pill-big', 'Numbers too long for a JavaScript number, kept exactly as written')
+      root.dataset.bigs = String(parsed.bigs || 0)
       root.dataset.parseMs = parsed.ms.toFixed(1)
-      root.dataset.bytes = String(buf.byteLength)
-      viewer(doc, root, body, { data, text, uri, ld, bytes: buf.byteLength })
+      root.dataset.bytes = String(bytes)
+      viewer(doc, root, body, { data, text, uri, ld, bytes: bytes })
       const raf = globalThis.requestAnimationFrame || (f => setTimeout(f, 16))
       raf(() => { root.dataset.firstRenderMs = (performance.now() - t0).toFixed(1); root.classList.add('jv-ready') })
     })().catch(e => errorCard('The viewer failed', [String((e && e.stack) || e)]))
@@ -851,8 +966,26 @@ const pane = {
       root.dataset.errorCol = String(err.col || '')
     }
 
-    return root
+    return outer
   }
+}
+pane.css = CSS
+
+// Styles for a shadow root as a constructed stylesheet; false if the browser cannot
+function adoptCss (doc, shadow, cssText) {
+  try {
+    const Sheet = (doc.defaultView && doc.defaultView.CSSStyleSheet) || globalThis.CSSStyleSheet
+    if (!Sheet || !('adoptedStyleSheets' in shadow)) return false
+    const sheet = new Sheet()
+    sheet.replaceSync(cssText)
+    shadow.adoptedStyleSheets = [sheet]
+    return shadow.adoptedStyleSheets.length === 1
+  } catch (e) { return false }
+}
+
+function utf8Length (s) {
+  if (!/[^\x00-\x7f]/.test(s)) return s.length // eslint-disable-line no-control-regex
+  try { return new TextEncoder().encode(s).length } catch (e) { return s.length }
 }
 
 function snippet (doc, text, line, col) {
@@ -921,7 +1054,7 @@ function viewer (doc, root, body, file) {
     const ok = await copyText(doc, textToCopy)
     V.toast(ok ? 'Copied ' + what : 'Could not copy')
   }
-  V.copyValue = (v) => V.copy(typeof v === 'string' ? v : JSON.stringify(v, null, 2), typeof v === 'string' || !isBranch(v) ? 'the value' : (Array.isArray(v) ? 'the array' : 'the object'))
+  V.copyValue = (v) => V.copy(typeof v === 'string' ? v : stringify(v, 2), typeof v === 'string' || !isBranch(v) ? 'the value' : (Array.isArray(v) ? 'the array' : 'the object'))
   V.copyPath = (segs) => V.copy(pathOf(segs), pathOf(segs))
 
   // --- image preview popover (hover), shared by every thumbnail button
@@ -1300,7 +1433,7 @@ function viewer (doc, root, body, file) {
   // --- keys anywhere in the pane: / focuses the search, Esc clears it
   const onKey = (e) => {
     if (!root.isConnected) { doc.removeEventListener('keydown', onKey); return }
-    const t = e.target
+    const t = (e.composedPath && e.composedPath()[0]) || e.target // inside a shadow root, the real target
     const typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)
     if (e.key === '/' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); q.focus(); q.select() } else if (e.key === 'Escape' && !typing && root.contains(t) && q.value) { q.value = ''; onInput(true) }
   }
@@ -1348,7 +1481,11 @@ function valueEl (V, v, key, parentKey, place) {
   const wrap = el(doc, 'span', 'jv-val')
   const s = hl(V, el(doc, 'span', 'jv-' + t), t === 'null' ? 'null' : String(v))
   wrap.appendChild(s)
-  if (t === 'number') {
+  if (t === 'number' && isBig(v)) {
+    const c = el(doc, 'span', 'jv-chip jv-big', 'big')
+    c.title = 'Shown exactly as written. A plain JavaScript number would read ' + String(v.num)
+    wrap.appendChild(c)
+  } else if (t === 'number') {
     const g = unixGuess(v, key)
     if (g && !isNaN(g.date)) {
       const c = el(doc, 'span', 'jv-chip jv-hint')
@@ -1814,7 +1951,13 @@ function compareCells (a, b) {
   const ta = typeOf(a)
   const tb = typeOf(b)
   if (ta !== tb) return RANK[ta] - RANK[tb]
-  if (ta === 'number') return a - b
+  if (ta === 'number') {
+    const d = a - b
+    if (d || !(isBig(a) || isBig(b))) return d
+    const x = String(a); const y = String(b) // equal as doubles: compare big integers exactly
+    if (/^-?\d+$/.test(x) && /^-?\d+$/.test(y)) { const bx = BigInt(x); const by = BigInt(y); return bx < by ? -1 : bx > by ? 1 : 0 }
+    return 0
+  }
   if (ta === 'string') return collator ? collator.compare(a, b) : (a < b ? -1 : a > b ? 1 : 0)
   if (ta === 'boolean') return (a ? 1 : 0) - (b ? 1 : 0)
   if (ta === 'array') return a.length - b.length
@@ -2007,7 +2150,7 @@ function makeRaw (V) {
   }
   function start () {
     for (const id of Object.keys(modes)) modes[id].setAttribute('aria-checked', String(id === mode))
-    text = mode === 'pretty' ? (V.pretty || (V.pretty = JSON.stringify(V.data, null, 2))) : V.text
+    text = mode === 'pretty' ? (V.pretty || (V.pretty = stringify(V.data, 2))) : V.text
     pos = 0
     no = 0
     total = 1
