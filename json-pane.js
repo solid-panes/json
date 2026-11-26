@@ -28,6 +28,7 @@
 //                     styled it, for example from an extension's manifest);
 //   context.shadow  — true to draw inside an open shadow root; styles then go in as a constructed
 //                     stylesheet, which a strict page Content-Security-Policy does not block;
+//   context.imagePreviews — false to leave out picture previews, so nothing is loaded even on hover;
 //   pane.css        — the built-in CSS, for hosts that want to ship it as a file.
 //
 // https://solid-panes.github.io/json/ · licence: AGPL-3.0-or-later (see LICENSE).
@@ -943,7 +944,7 @@ const pane = {
       root.dataset.bigs = String(parsed.bigs || 0)
       root.dataset.parseMs = parsed.ms.toFixed(1)
       root.dataset.bytes = String(bytes)
-      viewer(doc, root, body, { data, text, uri, ld, bytes: bytes })
+      viewer(doc, root, body, { data, text, uri, ld, bytes, images: context.imagePreviews !== false })
       const raf = globalThis.requestAnimationFrame || (f => setTimeout(f, 16))
       raf(() => { root.dataset.firstRenderMs = (performance.now() - t0).toFixed(1); root.classList.add('jv-ready') })
     })().catch(e => errorCard('The viewer failed', [String((e && e.stack) || e)]))
@@ -1033,6 +1034,7 @@ function viewer (doc, root, body, file) {
     text,
     base: uri,
     ld,
+    images: file.images !== false,
     state: { mode: '', term: '', hits: null, total: 0, idx: -1, filter: false },
     match: null,
     current: null,
@@ -1521,7 +1523,7 @@ function stringEl (V, s, key, parentKey, place) {
     if (info.kind === 'url') { a.target = '_blank'; a.rel = 'noopener noreferrer' }
     a.title = info.kind === 'email' ? 'Write to ' + s : (info.id ? '@id ' : '') + info.href + ' (opens in a new tab)'
     wrap.append(a, el(doc, 'span', 'jv-quote', '"'))
-    if (info.kind === 'url' && info.image) wrap.appendChild(thumbButton(V, info.href, place))
+    if (info.kind === 'url' && info.image && V.images) wrap.appendChild(thumbButton(V, info.href, place))
     return wrap
   }
   if (info && info.kind === 'color') {

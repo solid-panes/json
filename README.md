@@ -49,6 +49,7 @@ The pane runs outside SolidOS too (the browser extension does this). All optiona
 - `context.source = { text, contentType, url }` (or `context.jsonText`): text the host already has, so the pane does not fetch it again.
 - `context.css`: a CSS string to use instead of the built-in one, or `false` for none. `pane.css` is the built-in CSS.
 - `context.shadow: true`: draw inside an open shadow root, styled with a constructed stylesheet, so a page's strict Content-Security-Policy cannot block the styles.
+- `context.imagePreviews: false`: no picture previews, so nothing is loaded even on hover (the extension sets this).
 - The pane's own icon is drawn as inline SVG; `pane.icon` stays a `data:` URL for the data browser.
 
 ## A large file
