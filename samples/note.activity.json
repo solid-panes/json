@@ -1,0 +1,43 @@
+{
+  "@context": "https://www.w3.org/ns/activitystreams",
+  "id": "https://social.example/users/alex/statuses/1042/activity",
+  "type": "Create",
+  "published": "2026-11-26T09:12:00Z",
+  "actor": {
+    "id": "https://social.example/users/alex",
+    "type": "Person",
+    "preferredUsername": "alex",
+    "name": "Alex Rivera",
+    "summary": "Builds panes for the data browser.",
+    "inbox": "https://social.example/users/alex/inbox",
+    "outbox": "https://social.example/users/alex/outbox",
+    "followers": "https://social.example/users/alex/followers",
+    "following": "https://social.example/users/alex/following",
+    "icon": {
+      "type": "Image",
+      "mediaType": "image/svg+xml",
+      "url": "https://social.example/media/alex.svg"
+    }
+  },
+  "to": ["https://www.w3.org/ns/activitystreams#Public"],
+  "cc": ["https://social.example/users/alex/followers", "https://social.example/users/sam"],
+  "object": {
+    "id": "https://social.example/users/alex/statuses/1042",
+    "type": "Note",
+    "attributedTo": "https://social.example/users/alex",
+    "inReplyTo": "https://social.example/users/sam/statuses/1039",
+    "published": "2026-11-26T09:12:00Z",
+    "content": "It reads JSON Lines now, one record a line.",
+    "url": "https://social.example/@alex/1042",
+    "to": ["https://www.w3.org/ns/activitystreams#Public"],
+    "cc": ["https://social.example/users/alex/followers", "https://social.example/users/sam"],
+    "tag": [
+      { "type": "Mention", "href": "https://social.example/users/sam", "name": "@sam" }
+    ],
+    "replies": {
+      "id": "https://social.example/users/alex/statuses/1042/replies",
+      "type": "Collection",
+      "totalItems": 0
+    }
+  }
+}
