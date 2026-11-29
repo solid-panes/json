@@ -69,6 +69,27 @@ The pane runs outside SolidOS too (the browser extension does this). All optiona
 - `context.peek: false`: leaves out the **peek** button, the one control that fetches another document, for a host that promises no network requests (the extension sets this). On by default.
 - The pane's own icon is drawn as inline SVG; `pane.icon` stays a `data:` URL for the data browser.
 
+## In a browser extension: one sealed file
+
+`json-viewer.js` is the viewer and a small host in one file, for an extension to carry as a
+content script (isolated world, `document_start`). It defines one name and does nothing until it
+is started:
+
+```js
+SolidJsonViewer.start({ enabled: true }) // options: maxMB (default 50), solidosLink (default false)
+```
+
+Then it acts only when the page is a JSON, JSON-LD or JSON Lines response shown as text: it draws
+the viewer in a shadow root and adds a Viewer / Raw switch. It reads no storage (the carrier passes
+the options), makes no network requests, loads no other file, and leaves the script world's
+globals, `fetch` included, as they are.
+
+It is generated: `node tools/kernel.mjs` assembles it from `json-pane.js` and the modules in
+`host/` (page detection, the subject and context the pane is given, styles under a strict page
+policy, mounting, the corner controls, and the entry). A host with more panes can load the same
+`host/` modules as plain scripts and add its own on top: `host/panes.js` takes a `loadPane` hook,
+and optional `store` and `images` parts.
+
 ## A large file
 
 `samples/large.json` is not in the repository. Make it with `node tools/make-large.mjs` (about 18 MB, 40,000 made-up records) and open it from a local server. `node tools/make-large.mjs --jsonl` writes `samples/large.jsonl` the same way (about 11 MB, 50,000 log lines, five of them broken on purpose).
