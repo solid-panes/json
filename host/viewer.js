@@ -15,7 +15,7 @@
 // belongs to a module above. A host with several panes and tabs has an entry of its own.
 (() => {
   const H = globalThis.SOLID_PANE_HOST
-  H.version = '0.0.1'
+  H.version = '0.0.2'
   const JSON_PANE = {
     name: 'json-viewer',
     file: 'json-pane.js',
@@ -77,7 +77,7 @@
       fit.el = H.panes.mount(fit)
       fit.el.id = 'pane-' + fit.info.name
       document.body.insertBefore(fit.el, raw)
-      const corner = H.controls.corner(mode => { fit.el.hidden = mode === 'raw'; raw.hidden = mode !== 'raw' }, { link: opts.solidosLink, rawSwitch: true })
+      const corner = H.controls.corner(mode => { fit.el.hidden = mode === 'raw'; raw.hidden = mode !== 'raw' }, { link: opts.solidosLink, rawSwitch: true, topic: opts.solidosLink && kind === 'json' ? H.detect.topic(text) : null })
       if (corner) document.body.append(corner)
       show()
     })().catch(e => { show(); console.warn('JSON viewer:', e) })
