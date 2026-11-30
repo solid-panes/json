@@ -54,6 +54,12 @@
       "dateCreated": "2026-11-26T09:00:00Z",
       "author": { "@id": "#alex" },
       "contributor": [{ "@id": "#sam" }, { "@id": "#mira" }]
+    },
+    {
+      "@id": "",
+      "@type": "WebPage",
+      "name": "The Pane Makers team",
+      "mainEntity": { "@id": "#team" }
     }
   ]
 }
